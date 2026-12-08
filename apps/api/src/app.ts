@@ -9,6 +9,7 @@ import express, { Express } from 'express';
 import * as http from 'http';
 
 const PORT = config.app.port || 8000;
+const SHUTDOWN_TIMEOUT_MS = 5_000;
 
 (async () => {
   const app: Express = express();
@@ -24,6 +25,11 @@ const PORT = config.app.port || 8000;
     if (isShuttingDown) return;
     isShuttingDown = true;
     console.log('Shutting down gracefully...');
+
+    const deadline = setTimeout(() => {
+      console.error(`Graceful shutdown timed out after ${SHUTDOWN_TIMEOUT_MS} ms. Forcing exit.`);
+      process.exit(1);
+    }, SHUTDOWN_TIMEOUT_MS);
 
     const serverClosed = new Promise<void>((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()));
@@ -49,6 +55,9 @@ const PORT = config.app.port || 8000;
         process.exitCode = 1;
       }
     }
+
+    clearTimeout(deadline);
+    process.exit(process.exitCode ?? 0);
   };
 
   process.on('SIGTERM', shutdown); // sinyal dari Docker/K8s saat stop container
