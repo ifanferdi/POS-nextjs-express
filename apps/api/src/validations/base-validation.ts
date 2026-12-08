@@ -2,7 +2,8 @@ import { isString } from 'lodash';
 import { EnumLike, z } from 'zod';
 
 export const DateStringSchema = z
-  .string().trim()
+  .string()
+  .trim()
   .regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Invalid date format (YYYY-MM-DD)' })
   .refine((val) => !isString(new Date(val).getTime()), { message: 'Invalid date value' });
 
@@ -17,8 +18,11 @@ export const BasePagination = <T extends EnumLike>(columns: T) => {
   const SortDirectionEnum = Trimmed(z.enum(['asc', 'desc'])).optional();
 
   return z.object({
-    page: NumberSchema.default(1),
-    limit: z.union([z.literal(-1), NumberSchema.optional()]).default(10),
+    page: NumberSchema.default(1).optional(),
+    limit: z
+      .union([z.literal(-1), NumberSchema.optional()])
+      .default(10)
+      .optional(),
     orderBy: z.array(z.object({ field: SortFieldEnum, direction: SortDirectionEnum })).optional(),
     columns: z.array(Trimmed(z.nativeEnum(columns))).optional(),
     search: StringSchema.optional(),
