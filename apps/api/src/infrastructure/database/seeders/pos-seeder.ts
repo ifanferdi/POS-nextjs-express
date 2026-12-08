@@ -23,6 +23,17 @@ const TOTAL_PRODUCTS = Number(process.env.TOTAL_PRODUCTS) || 500_000;
 const TOTAL_ORDERS = Number(process.env.TOTAL_ORDERS) || 250_000;
 
 const CHUNK = 1000;
+const DAY_MS = 86_400_000;
+const JAKARTA_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+const weightedPaymentMethods = [
+  ...Array(25).fill(PaymentMethod.CASH),
+  ...Array(30).fill(PaymentMethod.QRIS),
+  ...Array(15).fill(PaymentMethod.VA_BCA),
+  ...Array(10).fill(PaymentMethod.VA_BNI),
+  ...Array(10).fill(PaymentMethod.VA_BRI),
+  ...Array(10).fill(PaymentMethod.VA_MANDIRI),
+] as PaymentMethod[];
 
 export default class PosSeeder implements Seeder {
   constructor(private prisma: PrismaClient) {}
@@ -34,21 +45,182 @@ export default class PosSeeder implements Seeder {
     await this.seedOrders(products);
   }
 
-  private async seedProductDiscountCycles(products: Product[]) {
-    const now = Date.now();
-    const day = 86_400_000;
-    const picked = _.sampleSize(products, 20);
+  async executePortfolio(
+    products: Product[],
+    { cashierId, customerIds }: { cashierId: number; customerIds: number[] },
+  ): Promise<void> {
+    if (!products.length) throw new Error('Portfolio sales require products.');
+    if (!customerIds.length) throw new Error('Portfolio sales require customers.');
 
-    const data = picked.map((product, index) => {
-      const amount = Math.min(
-        Math.round(product.price * faker.number.float({ min: 0.05, max: 0.15 })),
-        product.price,
-      );
+    const now = Date.now();
+    const today = Math.floor((now + JAKARTA_OFFSET_MS) / DAY_MS) * DAY_MS - JAKARTA_OFFSET_MS;
+    const sales = Array.from({ length: 60 }, (_, daysAgo) => {
+      const dailyCount = daysAgo < 30 ? 2 + ((daysAgo * 7 + 2) % 4) : 1 + (daysAgo % 2);
+      return Array.from({ length: dailyCount }, (_, slot) => ({ daysAgo, slot }));
+    }).flat();
+
+    await this.prisma.$transaction(
+      async (tx) => {
+        // Discount cycles have no unique seed key, so serialize these repeatable seed writes.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(73042791)`;
+        const existingOrders = await tx.$queryRaw<
+          { id: number; demoSaleIndex: number | null; orderNumber: string }[]
+        >`
+          SELECT id, meta->'demoSaleIndex' AS "demoSaleIndex", "orderNumber"
+          FROM orders
+          WHERE jsonb_typeof(meta->'demoSaleIndex') = 'number'
+             OR "orderNumber" ~ '^PORTFOLIO-[0-9]{4}$'
+        `;
+        const [invoice] = await tx.$queryRaw<{ lastNumber: bigint }[]>`
+          SELECT COALESCE(MAX(substring("orderNumber" FROM 5)::bigint), 0) AS "lastNumber"
+          FROM orders WHERE "orderNumber" ~ '^INV-[0-9]{6,18}$'
+        `;
+        let invoiceNumber = invoice.lastNumber;
+        const nextInvoice = () => `INV-${String(++invoiceNumber).padStart(6, '0')}`;
+        const seededSales = new Set<number>();
+
+        for (const { id, demoSaleIndex, orderNumber } of existingOrders) {
+          if (demoSaleIndex !== null) {
+            seededSales.add(demoSaleIndex);
+            continue;
+          }
+
+          const index = Number(orderNumber.slice('PORTFOLIO-'.length)) - 1;
+          if (index < 0 || index >= sales.length) continue;
+          await tx.$executeRaw`
+            UPDATE orders
+            SET "orderNumber" = ${nextInvoice()},
+                meta = replace(COALESCE(meta, '{}'::jsonb)::text, '"sku": "PORTFOLIO-', '"sku": "')::jsonb
+                  || jsonb_build_object('demoSaleIndex', ${index}::integer)
+            WHERE id = ${id}
+          `;
+          await tx.$executeRaw`
+            UPDATE order_items
+            SET meta = replace(meta::text, '"sku": "PORTFOLIO-', '"sku": "')::jsonb
+            WHERE "orderId" = ${id}
+          `;
+          seededSales.add(index);
+        }
+
+        for (const [index, { daysAgo, slot }] of sales.entries()) {
+          if (seededSales.has(index)) continue;
+
+          const pending = index === 0;
+          const method = pending ? PaymentMethod.QRIS : weightedPaymentMethods[(index * 37) % 100];
+          const cash = method === PaymentMethod.CASH;
+          const orderTime =
+            daysAgo === 0
+              ? Math.max(today, now - slot * 35 * 60 * 1000)
+              : today - daysAgo * DAY_MS + (8 + slot * 3) * 60 * 60 * 1000;
+          const createdAt = new Date(orderTime);
+          const expired = !cash && index % 13 === 0 && daysAgo > 0;
+          const cancelled = !cash && !pending && !expired && index % 17 === 0;
+          const status = pending
+            ? OrderStatus.PENDING
+            : expired
+              ? OrderStatus.EXPIRED
+              : cancelled
+                ? OrderStatus.CANCELLED
+                : OrderStatus.COMPLETED;
+          const paymentStatus = this.paymentStatusForOrder(status);
+          const paidAt =
+            status === OrderStatus.COMPLETED ? new Date(Math.min(now, orderTime + 60_000)) : null;
+          const expiredAt = cash ? null : new Date(orderTime + 15 * 60_000);
+          const updatedAt = paidAt ?? (expired ? expiredAt : null) ?? createdAt;
+          const items = Array.from(
+            { length: Math.min(products.length, 1 + (index % 4)) },
+            (_, item) => {
+              const product = products[(index * 11 + item) % products.length];
+              const { id, name, imagePath, price, sku } = product;
+              const quantity = 1 + ((index + item) % 3);
+              return {
+                productId: id,
+                unitPrice: price,
+                quantity,
+                totalPrice: price * quantity,
+                meta: { product: { id, name, imagePath, price, sku } },
+                createdAt,
+                updatedAt,
+              };
+            },
+          );
+          const subtotal = _.sumBy(items, 'totalPrice');
+          const payment = cash ? calculateRounding(subtotal) : { total: subtotal, rounding: 0 };
+          const amount = cash ? Math.ceil(payment.total / 5_000) * 5_000 : payment.total;
+
+          await tx.order.create({
+            data: {
+              orderNumber: nextInvoice(),
+              userId: cashierId,
+              customerId: index % 3 === 0 ? null : customerIds[index % customerIds.length],
+              status,
+              subtotal,
+              total: subtotal,
+              createdAt,
+              updatedAt,
+              meta: {
+                demoSaleIndex: index,
+                products: items.map(({ meta }) => ({
+                  ...meta.product,
+                  snapshotAt: createdAt.toISOString(),
+                })),
+              },
+              orderItems: { create: items },
+              payment: {
+                create: {
+                  method,
+                  status: paymentStatus,
+                  subtotal,
+                  ...payment,
+                  amount,
+                  change: amount - payment.total,
+                  paidAt,
+                  expiredAt,
+                  createdAt,
+                  updatedAt,
+                },
+              },
+            },
+          });
+        }
+
+        const discounts = this.productDiscountCycles(products.slice(0, 8), now, (price) =>
+          Math.round(price * 0.1),
+        );
+        const existingDiscounts = await tx.productDiscountCycle.findMany({
+          where: { productId: { in: discounts.map(({ productId }) => productId) } },
+          select: { productId: true },
+        });
+        const discountedProducts = new Set(existingDiscounts.map(({ productId }) => productId));
+        await tx.productDiscountCycle.createMany({
+          data: discounts.filter(({ productId }) => !discountedProducts.has(productId)),
+        });
+      },
+      { timeout: 30_000 },
+    );
+
+    console.info(`✅ Portfolio sales and discounts ready (${sales.length} orders)`);
+  }
+
+  private paymentStatusForOrder(status: OrderStatus) {
+    if (status === OrderStatus.COMPLETED) return PaymentStatus.SUCCESS;
+    if (status === OrderStatus.EXPIRED) return PaymentStatus.EXPIRED;
+    if (status === OrderStatus.CANCELLED) return PaymentStatus.CANCELLED;
+    return PaymentStatus.PENDING;
+  }
+
+  private productDiscountCycles(
+    products: Product[],
+    now: number,
+    discountAmount: (price: number) => number,
+  ) {
+    return products.map((product, index) => {
+      const amount = Math.min(discountAmount(product.price), product.price);
       const active = {
         productId: product.id,
         amount,
-        startDate: new Date(now - day),
-        endDate: new Date(now + 7 * day),
+        startDate: new Date(now - DAY_MS),
+        endDate: new Date(now + 7 * DAY_MS),
       };
 
       // 4 variasi: aktif berkuota, aktif unlimited, mendatang, kedaluwarsa
@@ -61,19 +233,23 @@ export default class PosSeeder implements Seeder {
           return {
             ...active,
             quota: null,
-            startDate: new Date(now + day),
-            endDate: new Date(now + 7 * day),
+            startDate: new Date(now + DAY_MS),
           };
         default:
           return {
             ...active,
             quota: null,
-            startDate: new Date(now - 14 * day),
-            endDate: new Date(now - 7 * day),
+            startDate: new Date(now - 14 * DAY_MS),
+            endDate: new Date(now - 7 * DAY_MS),
           };
       }
     });
+  }
 
+  private async seedProductDiscountCycles(products: Product[]) {
+    const data = this.productDiscountCycles(_.sampleSize(products, 20), Date.now(), (price) =>
+      Math.round(price * faker.number.float({ min: 0.05, max: 0.15 })),
+    );
     await this.prisma.productDiscountCycle.createMany({ data });
 
     console.info('✅ Seed Product Discount Cycles');
@@ -196,15 +372,6 @@ export default class PosSeeder implements Seeder {
     if (users.length < 1) return;
     const countAllUsers = await this.prisma.user.count();
 
-    const weightedPaymentMethods = [
-      ...Array(25).fill(PaymentMethod.CASH),
-      ...Array(30).fill(PaymentMethod.QRIS),
-      ...Array(15).fill(PaymentMethod.VA_BCA),
-      ...Array(10).fill(PaymentMethod.VA_BNI),
-      ...Array(10).fill(PaymentMethod.VA_BRI),
-      ...Array(10).fill(PaymentMethod.VA_MANDIRI),
-    ];
-
     let progress = Progress.create({
       updateFrequency: 150,
       total: TOTAL_ORDERS,
@@ -243,14 +410,7 @@ export default class PosSeeder implements Seeder {
         const totalDiscount = faker.number.int({ min: 0, max: subtotal });
         const total = subtotal - totalDiscount;
 
-        const paymentStatus =
-          status === OrderStatus.COMPLETED
-            ? PaymentStatus.SUCCESS
-            : status === OrderStatus.EXPIRED
-              ? PaymentStatus.EXPIRED
-              : status === OrderStatus.CANCELLED
-                ? PaymentStatus.CANCELLED
-                : PaymentStatus.PENDING;
+        const paymentStatus = this.paymentStatusForOrder(status);
 
         const { rounding, total: totalRounding } =
           paymentMethod === PaymentMethod.CASH ? calculateRounding(total) : { rounding: 0, total };

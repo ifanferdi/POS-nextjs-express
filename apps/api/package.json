@@ -13,6 +13,7 @@
     "db:migrate": "bun run prisma && bunx prisma migrate dev --name migrations",
     "db:fresh": "bun run db:drop && bun run db:migrate",
     "db:seed": "bunx prisma db seed",
+    "db:seed:portfolio": "bun src/infrastructure/database/seeders/portfolio-seeder.ts",
     "db:fresh:seed": "bun run db:fresh && bun run db:seed"
   },
   "keywords": [],

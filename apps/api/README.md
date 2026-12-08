@@ -134,8 +134,11 @@ Database scripts:
 ```bash
 bun run db:migrate              # prisma migrate dev
 bun run db:seed                 # seed
+bun run db:seed:portfolio       # seed the portfolio demo (requires PORTFOLIO_SEED_PASSWORD)
 bun run db:fresh:seed           # reset + migrate + seed
 ```
+
+For portfolio screenshots, set `PORTFOLIO_SEED_PASSWORD` in the demo environment to a password of at least eight characters and run `bun run db:seed:portfolio` against a migrated demo database. Use that password to sign in to newly created accounts. The seeder adds one admin (`admin`) and ten regular users (`user` and `user2` through `user10`), plus 150 sales with payments across the latest 60 calendar days in Jakarta, eight discount cycles, and 24 products in four categories on a fresh demo database. Reruns preserve existing passwords, sales, and discount dates. Product photos are served by the DummyJSON CDN, so the browser needs internet access to display them.
 
 Swagger UI: http://localhost:8000/docs
 
