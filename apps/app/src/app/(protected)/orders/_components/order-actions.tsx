@@ -44,9 +44,9 @@ export function OrderActions({ order }: { order: Order }) {
         variant="ghost"
         size="icon-sm"
         asChild
-        aria-label="View order"
+        aria-label={`View order ${order.orderNumber}`}
         title="View"
-        className="text-muted-foreground hover:bg-info/10 hover:text-info active:scale-90"
+        className="text-muted-foreground hover:bg-info/10 hover:text-info active:scale-90 max-md:size-11 pointer-coarse:size-11"
       >
         <Link href={`/orders/${order.id}`}>
           <EyeIcon />

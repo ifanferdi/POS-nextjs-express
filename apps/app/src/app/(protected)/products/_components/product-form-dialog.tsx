@@ -579,7 +579,7 @@ function CategoryMultiSelect({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.stopPropagation()}
-            className="h-8 pr-7"
+            className="h-10 pr-7"
           />
           {query && (
             <button

@@ -39,18 +39,16 @@ function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
 
 interface OrderDetailCardProps {
   order: OrderDetail;
-  /** Optional actions rendered in the card header. Defaults to full order actions. */
-  headerActions?: ReactNode;
 }
 
-export function OrderDetailCard({ order, headerActions }: OrderDetailCardProps) {
+export function OrderDetailCard({ order }: OrderDetailCardProps) {
   const items = order.orderItems ?? [];
   const payment = order.payment;
   const discounts = order.meta?.discounts ?? [];
   const products = order.meta?.products ?? [];
 
   return (
-    <Card className="border-border/60 shadow-sm">
+    <Card className="border border-border ring-0">
       <CardHeader>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-2">
@@ -68,7 +66,6 @@ export function OrderDetailCard({ order, headerActions }: OrderDetailCardProps) 
               )}
             </div>
           </div>
-          {headerActions !== undefined ? headerActions : <OrderActions order={order} />}
         </div>
       </CardHeader>
 
@@ -149,10 +146,10 @@ export function OrderDetailCard({ order, headerActions }: OrderDetailCardProps) 
           {items.length === 0 ? (
             <p className="text-sm text-muted-foreground">No items in this order.</p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border/60">
+            <div className="overflow-x-auto rounded-lg border border-border bg-background">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/40 hover:bg-muted/40">
+                  <TableRow className="bg-muted hover:bg-muted">
                     <TableHead className="text-xs text-muted-foreground">Product</TableHead>
                     <TableHead className="text-xs text-muted-foreground">Quantity</TableHead>
                     <TableHead className="text-xs text-muted-foreground">Unit Price</TableHead>
@@ -249,7 +246,7 @@ export function OrderDetailCard({ order, headerActions }: OrderDetailCardProps) 
                 return (
                   <li
                     key={discount.id}
-                    className="rounded-lg border border-border/60 bg-muted/30 p-3 text-sm"
+                    className="rounded-lg border border-border bg-background p-3 text-sm"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium">
@@ -299,10 +296,10 @@ function StatTile({
   emphasize?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-border/60 bg-muted/30 p-4">
+    <div className="rounded-lg border border-border bg-background p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
       <p
-        className={`mt-1 text-xl text-muted-foreground tabular-nums ${
+        className={`mt-1 text-xl text-foreground tabular-nums ${
           emphasize ? 'font-bold' : 'font-semibold'
         }`}
       >

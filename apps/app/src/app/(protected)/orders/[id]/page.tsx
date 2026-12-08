@@ -25,7 +25,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon-sm" asChild>
+        <Button variant="outline" size="icon-sm" className="border-input" asChild>
           <Link href="/orders" aria-label="Back to Orders">
             <ArrowLeftIcon />
           </Link>

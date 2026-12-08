@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { ProductDetail, ProductRelation } from '@/domain';
 import { getProductById } from '@/features/products/api';
+import { ApiRequestError } from '@/lib/api-server';
 import { formatCurrency, formatDateTime, getActiveDiscount } from '@/lib/helper';
 import { hasPermission, PERMISSION } from '@/lib/permission';
 import { cn } from '@/lib/utils';
@@ -30,10 +31,16 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   const canManage = hasPermission(session?.user.permissions, [PERMISSION.MANAGE_PRODUCT]);
 
   const { id } = await params;
-  const product = await getProductById<ProductDetail>(Number(id), [
+  const productId = Number(id);
+  if (!/^\d+$/.test(id) || !Number.isSafeInteger(productId) || productId < 1) notFound();
+
+  const product = await getProductById<ProductDetail>(productId, [
     ProductRelation.CATEGORIES,
     ProductRelation.DISCOUNT_CYCLES,
-  ]);
+  ]).catch((error: unknown) => {
+    if (error instanceof ApiRequestError && error.status === 404) notFound();
+    throw error;
+  });
 
   if (!product) notFound();
 
@@ -44,7 +51,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon-sm" asChild>
+        <Button variant="outline" size="icon-sm" className="border-input" asChild>
           <Link href="/products" aria-label="Back to Products">
             <ArrowLeftIcon />
           </Link>
@@ -52,7 +59,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
         <h1 className="text-2xl font-semibold tracking-tight">Product Detail</h1>
       </div>
 
-      <Card className="border-border/60 shadow-sm">
+      <Card className="border border-border ring-0">
         <CardHeader>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-4">
@@ -68,7 +75,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
                 <h2 className="text-xl font-semibold tracking-tight">{product.name}</h2>
                 <div className="flex flex-wrap items-center gap-2">
                   {product.isActive ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
                       <span className="size-1.5 rounded-full bg-success" />
                       Active
                     </span>
@@ -106,7 +113,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
             className={cn('grid grid-cols-1 gap-4', discount ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}
           >
             {discount && (
-              <div className="rounded-lg border border-border/60 bg-muted/30 p-4">
+              <div className="rounded-lg border border-border bg-background p-4">
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   Price
                 </p>
@@ -115,7 +122,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
                 </p>
               </div>
             )}
-            <div className="rounded-lg border border-border/60 bg-muted/30 p-4">
+            <div className="rounded-lg border border-border bg-background p-4">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {discount ? 'Normal Price' : 'Price'}
               </p>
@@ -128,7 +135,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
                 {formatCurrency(product.price)}
               </p>
             </div>
-            <div className="rounded-lg border border-border/60 bg-muted/30 p-4">
+            <div className="rounded-lg border border-border bg-background p-4">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Cost
               </p>
@@ -136,7 +143,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
                 {product.cost != null ? formatCurrency(product.cost) : '-'}
               </p>
             </div>
-            <div className="rounded-lg border border-border/60 bg-muted/30 p-4">
+            <div className="rounded-lg border border-border bg-background p-4">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Margin
               </p>
@@ -153,7 +160,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
                 Discount
               </h3>
               <Separator />
-              <div className="rounded-lg border border-border/60 bg-muted/30 p-4">
+              <div className="rounded-lg border border-border bg-background p-4">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <dl className="grid flex-1 grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                     <div>
@@ -241,7 +248,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
               Barcode
             </h3>
             <Separator />
-            <div className="flex flex-col items-center justify-center rounded-lg border border-border/60 bg-muted/30 px-2 py-6">
+            <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-background px-2 py-6">
               <BarcodeDisplay value={product.barcode} />
             </div>
           </div>
@@ -257,7 +264,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
                 {product.categories.map((category) => (
                   <span
                     key={category.id}
-                    className="inline-flex items-center rounded-full bg-gray-500/10 px-3 py-1 text-xs font-medium text-gray-600 dark:text-gray-400"
+                    className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground"
                   >
                     {category.name}
                   </span>

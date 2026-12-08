@@ -35,6 +35,7 @@ interface ProductActionsProps {
 export function ProductActions({ product, categories, canManage }: ProductActionsProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const isProductTable = pathname === '/products';
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -55,38 +56,79 @@ export function ProductActions({ product, categories, canManage }: ProductAction
 
   return (
     <div className="inline-flex gap-1">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label="Product actions">
-            <MoreHorizontalIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-36">
-          <DropdownMenuItem asChild className="cursor-pointer">
+      {isProductTable ? (
+        <>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            asChild
+            aria-label={`View ${product.name}`}
+            title="View"
+            className="text-muted-foreground hover:bg-info/10 hover:text-info active:scale-90 max-md:size-11 pointer-coarse:size-11"
+          >
             <Link href={`/products/${product.id}`}>
               <EyeIcon />
-              <span>Detail</span>
             </Link>
-          </DropdownMenuItem>
+          </Button>
           {canManage && (
             <>
-              <DropdownMenuItem onClick={() => setEditOpen(true)} className="cursor-pointer">
-                <PencilIcon className="mr-1" />
-                <span>Edit</span>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => setDeleteOpen(true)}
-                className="cursor-pointer"
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Edit ${product.name}`}
+                title="Edit"
+                onClick={() => setEditOpen(true)}
+                className="text-muted-foreground hover:bg-info/10 hover:text-info active:scale-90 max-md:size-11 pointer-coarse:size-11"
               >
-                <TrashIcon className="mr-1" />
-                <span>Delete</span>
-              </DropdownMenuItem>
+                <PencilIcon />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Delete ${product.name}`}
+                title="Delete"
+                onClick={() => setDeleteOpen(true)}
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive active:scale-90 max-md:size-11 pointer-coarse:size-11"
+              >
+                <TrashIcon />
+              </Button>
             </>
           )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="Product actions">
+              <MoreHorizontalIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-36">
+            <DropdownMenuItem asChild className="cursor-pointer">
+              <Link href={`/products/${product.id}`}>
+                <EyeIcon />
+                <span>Detail</span>
+              </Link>
+            </DropdownMenuItem>
+            {canManage && (
+              <>
+                <DropdownMenuItem onClick={() => setEditOpen(true)} className="cursor-pointer">
+                  <PencilIcon className="mr-1" />
+                  <span>Edit</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setDeleteOpen(true)}
+                  className="cursor-pointer"
+                >
+                  <TrashIcon className="mr-1" />
+                  <span>Delete</span>
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
 
       {canManage && (
         <>

@@ -122,7 +122,7 @@ export function OrderTable({ orders, onView, onPay, isPayLoading }: OrderTablePr
                     size="icon-sm"
                     aria-label={`View order ${order.orderNumber}`}
                     title="View"
-                    className="text-muted-foreground hover:bg-info/10 hover:text-info active:scale-90"
+                    className="text-muted-foreground hover:bg-info/10 hover:text-info active:scale-90 max-md:size-11 pointer-coarse:size-11"
                     onClick={() => onView(order)}
                   >
                     <EyeIcon />
@@ -137,7 +137,7 @@ export function OrderTable({ orders, onView, onPay, isPayLoading }: OrderTablePr
                       size="icon-sm"
                       aria-label={`Pay order ${order.orderNumber}`}
                       title="Pay"
-                      className="text-muted-foreground hover:bg-success/15 hover:text-success active:scale-90"
+                      className="text-muted-foreground hover:bg-success/15 hover:text-success active:scale-90 max-md:size-11 pointer-coarse:size-11"
                       onClick={() => onPay(order)}
                       disabled={isPayLoading}
                     >

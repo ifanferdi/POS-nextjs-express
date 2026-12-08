@@ -4,19 +4,30 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { UserDetail, UserRelation } from '@/domain';
 import { getUserById } from '@/features/users/api';
+import { ApiRequestError } from '@/lib/api-server';
 import { formatDate, formatDateTime } from '@/lib/helper';
 import { hasPermission, PERMISSION } from '@/lib/permission';
 import _ from 'lodash';
 import { ArrowLeftIcon } from 'lucide-react';
 import Link from 'next/link';
-import { forbidden } from 'next/navigation';
+import { forbidden, notFound } from 'next/navigation';
 
 export default async function UserDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!hasPermission(session?.user.permissions, [PERMISSION.SHOW_USER])) forbidden();
 
   const { id } = await params;
-  const user = await getUserById<UserDetail>(Number(id), [UserRelation.PROFILE, UserRelation.ROLE]);
+  const userId = Number(id);
+  if (!/^\d+$/.test(id) || !Number.isSafeInteger(userId) || userId < 1) notFound();
+
+  const user = await getUserById<UserDetail>(userId, [
+    UserRelation.PROFILE,
+    UserRelation.ROLE,
+  ]).catch((error: unknown) => {
+    if (error instanceof ApiRequestError && error.status === 404) notFound();
+    throw error;
+  });
+  if (!user) notFound();
 
   const initials = user.profile.fullName
     .split(' ')
@@ -37,14 +48,14 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon-sm" asChild>
+        <Button variant="outline" size="icon-sm" className="border-input" asChild>
           <Link href="/users" aria-label="Back to Users">
             <ArrowLeftIcon />
           </Link>
         </Button>
         <h1 className="text-2xl font-semibold tracking-tight">User Detail</h1>
       </div>
-      <Card className="border-border/60 shadow-sm">
+      <Card className="border border-border ring-0">
         <CardHeader>
           <div className="flex items-center gap-4">
             <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -55,7 +66,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
               <div className="mt-1 flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">@{user.username}</span>
                 {user.isActive ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
                     <span className="size-1.5 rounded-full bg-success" />
                     Active
                   </span>
@@ -72,7 +83,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
         <CardContent className="space-y-4">
           <dl className="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
             {infoItems.map((item) => (
-              <div key={item.label} className="space-y-0.5">
+              <div key={item.label} className="space-y-0.5 rounded-lg border border-border bg-background px-4 py-3">
                 <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   {item.label}
                 </dt>

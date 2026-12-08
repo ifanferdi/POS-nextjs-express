@@ -11,21 +11,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Role, User, UserList } from '@/domain';
+import { Role, UserList } from '@/domain';
 import { deleteUserAction } from '@/features/users/action';
-import { EyeIcon, MoreHorizontalIcon, PencilIcon, TrashIcon } from 'lucide-react';
+import { EyeIcon, PencilIcon, TrashIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
-
-type UserWithoutPermissions = Omit<User, 'permissions'>;
 
 type RoleOption = Pick<Role, 'id' | 'name'>;
 
@@ -55,38 +46,44 @@ export function UserActions(props: UserActionsProps) {
 
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label="User actions">
-            <MoreHorizontalIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-36">
-          <DropdownMenuItem asChild className="cursor-pointer">
-            <Link href={`/users/${user.id}`}>
-              <EyeIcon />
-              <span>Detail</span>
-            </Link>
-          </DropdownMenuItem>
-          {canManage && (
-            <>
-              <DropdownMenuItem onClick={() => setEditOpen(true)} className="cursor-pointer">
-                <PencilIcon className="mr-1" />
-                <span>Edit</span>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => setDeleteOpen(true)}
-                className="cursor-pointer"
-              >
-                <TrashIcon className="mr-1" />
-                <span>Delete</span>
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <div className="inline-flex items-center justify-end gap-1">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          asChild
+          aria-label={`View user ${user.username}`}
+          title="View"
+          className="text-muted-foreground hover:bg-info/10 hover:text-info active:scale-90 max-md:size-11 pointer-coarse:size-11"
+        >
+          <Link href={`/users/${user.id}`}>
+            <EyeIcon />
+          </Link>
+        </Button>
+        {canManage && (
+          <>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Edit user ${user.username}`}
+              title="Edit"
+              onClick={() => setEditOpen(true)}
+              className="text-muted-foreground hover:bg-info/10 hover:text-info active:scale-90 max-md:size-11 pointer-coarse:size-11"
+            >
+              <PencilIcon />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Delete user ${user.username}`}
+              title="Delete"
+              onClick={() => setDeleteOpen(true)}
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive active:scale-90 max-md:size-11 pointer-coarse:size-11"
+            >
+              <TrashIcon />
+            </Button>
+          </>
+        )}
+      </div>
 
       {canManage && (
         <>

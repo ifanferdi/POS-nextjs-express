@@ -36,7 +36,7 @@ export function DiscountCycleFilter({ from, to }: DiscountCycleFilterProps) {
         <Button
           variant="ghost"
           size="sm"
-          className="h-8 gap-1 hover:text-destructive hover:bg-destructive/10! dark:hover:bg-destructive/20!"
+          className="h-10 gap-1 hover:text-destructive hover:bg-destructive/10! dark:hover:bg-destructive/20!"
           onClick={() => pushRange()}
         >
           <XIcon />

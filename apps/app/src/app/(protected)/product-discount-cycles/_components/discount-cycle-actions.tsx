@@ -12,17 +12,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { ProductDiscountCycleList } from '@/domain';
 import { deleteProductDiscountCycleAction } from '@/features/product-discount-cycles/action';
 import { formatCurrency } from '@/lib/helper';
-import { MoreHorizontalIcon, PencilIcon, TrashIcon } from 'lucide-react';
+import { PencilIcon, TrashIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
@@ -57,29 +50,27 @@ export function DiscountCycleActions(props: DiscountCycleActionsProps) {
   }
 
   return (
-    <div className="inline-flex">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label="Discount cycle actions">
-            <MoreHorizontalIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-36">
-          <DropdownMenuItem onClick={() => setEditOpen(true)} className="cursor-pointer">
-            <PencilIcon />
-            <span>Edit</span>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            onClick={() => setDeleteOpen(true)}
-            className="cursor-pointer"
-          >
-            <TrashIcon />
-            <span>Delete</span>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+    <div className="inline-flex items-center justify-end gap-1">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Edit discount for ${cycle.product?.name ?? `product ${cycle.productId}`}`}
+        title="Edit"
+        onClick={() => setEditOpen(true)}
+        className="text-muted-foreground hover:bg-info/10 hover:text-info active:scale-90 max-md:size-11 pointer-coarse:size-11"
+      >
+        <PencilIcon />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Delete discount for ${cycle.product?.name ?? `product ${cycle.productId}`}`}
+        title="Delete"
+        onClick={() => setDeleteOpen(true)}
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive active:scale-90 max-md:size-11 pointer-coarse:size-11"
+      >
+        <TrashIcon />
+      </Button>
 
       <DiscountCycleFormDialog
         products={products}
