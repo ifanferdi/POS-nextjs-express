@@ -1,3 +1,5 @@
+import type { Product } from '@/domain';
+import { getActiveDiscount } from '@/lib/helper';
 import _ from 'lodash';
 import { create } from 'zustand';
 
@@ -14,6 +16,60 @@ export interface CartItem {
   imageUrl: string | null;
   quantity: number;
   stock: number;
+}
+
+export function cartItemFromProduct(product: Product): Omit<CartItem, 'quantity'> {
+  const discount = getActiveDiscount(product.discount);
+  return {
+    productId: product.id,
+    name: product.name,
+    price: product.price,
+    finalPrice: discount?.finalPrice ?? product.price,
+    remainingQuota: discount?.remainingQuota ?? null,
+    imagePath: product.imagePath,
+    imageUrl: product.imageUrl,
+    stock: product.stock,
+  };
+}
+
+export function reconcileCartItems(
+  items: CartItem[],
+  products: Product[],
+  unavailableIds: ReadonlySet<number>,
+) {
+  const productsById = new Map(products.map((product) => [product.id, product]));
+  const removed: string[] = [];
+  const updated: string[] = [];
+  let changed = false;
+  const next = items.flatMap((item) => {
+    const product = productsById.get(item.productId);
+    if (
+      unavailableIds.has(item.productId) ||
+      (product && (!product.isActive || product.deletedAt))
+    ) {
+      removed.push(item.name);
+      changed = true;
+      return [];
+    }
+
+    if (!product) return [item];
+    const nextItem = { ...cartItemFromProduct(product), quantity: item.quantity };
+    if (_.isEqual(item, nextItem)) return [item];
+
+    if (
+      item.name !== nextItem.name ||
+      item.price !== nextItem.price ||
+      item.finalPrice !== nextItem.finalPrice ||
+      splitCartItem(item).promoQty !== splitCartItem(nextItem).promoQty ||
+      (item.stock >= item.quantity && nextItem.stock < item.quantity)
+    ) {
+      updated.push(nextItem.name);
+    }
+    changed = true;
+    return [nextItem];
+  });
+
+  return { items: changed ? next : items, removed, updated };
 }
 
 interface CartState {

@@ -1,7 +1,7 @@
 'use server';
 
 import { auth } from '@/auth';
-import { ActionResult, PaginatedResponse, Product } from '@/domain';
+import { ActionResult, PaginatedResponse, Product, ProductRelation } from '@/domain';
 import * as api from '@/features/products/api';
 import {
   CreateProductInput,
@@ -10,9 +10,11 @@ import {
   UpdateProductInput,
   UpdateProductSchema,
 } from '@/features/products/schema';
+import { ApiRequestError } from '@/lib/api-server';
 import { guard } from '@/lib/helper';
 import { PERMISSION, requirePermission } from '@/lib/permission';
 import { revalidatePath } from 'next/cache';
+import { unstable_rethrow } from 'next/navigation';
 
 export async function createProductAction(
   input: CreateProductInput,
@@ -65,6 +67,30 @@ export async function getAllProductsAction<T = Product>(
   params: GetAllProductParams,
 ): Promise<PaginatedResponse<T>> {
   return await guard(async () => await api.getAllProducts(params), 'Failed to fetch products.');
+}
+
+export async function getCartProductsAction(ids: number[]) {
+  const session = await auth();
+  requirePermission(session?.user.permissions, [PERMISSION.SHOW_PRODUCT]);
+
+  const productIds = Array.isArray(ids)
+    ? [...new Set(ids.slice(0, 20).filter((id) => Number.isSafeInteger(id) && id > 0))]
+    : [];
+
+  return Promise.all(
+    productIds.map(async (id) => {
+      try {
+        const product = await api.getProductById<Product>(id, [ProductRelation.DISCOUNT_CYCLES]);
+        return { id, product: product ?? undefined };
+      } catch (error) {
+        unstable_rethrow(error);
+        return {
+          id,
+          product: error instanceof ApiRequestError && error.status === 404 ? null : undefined,
+        };
+      }
+    }),
+  );
 }
 
 /** Ambil URL terbaru gambar produk managed saat URL lama gagal dimuat. */

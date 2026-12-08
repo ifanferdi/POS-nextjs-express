@@ -1,21 +1,22 @@
-'use client';
+-'use client';
 
 import { Button } from '@/components/shared/button';
 import { Input } from '@/components/ui/input';
 import { options } from '@/config/config';
-import { CategoryOption, Product, ProductList, ProductRelation } from '@/domain';
-import { getAllProductsAction } from '@/features/products/action';
+import { CategoryOption, PaginatedResponse, Product, ProductList, ProductRelation } from '@/domain';
+import { getAllProductsAction, getCartProductsAction } from '@/features/products/action';
 import { useSSE } from '@/hooks/use-sse';
 import { cn } from '@/lib/utils';
-import _ from 'lodash';
+import { InfiniteData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { SearchIcon, XIcon } from 'lucide-react';
-import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { CartItem, useCartStore } from '../../../store/pos-cart-store';
+import { CartItem, reconcileCartItems, useCartStore } from '../../../store/pos-cart-store';
 import { ProductCard } from './pos-product-card';
 import { SkeletonCard } from './pos-product-grid-skeleton';
 
 const PAGE_SIZE = options.posProductLength;
+const PRODUCT_QUERY_KEY = ['pos', 'products'];
 
 interface PosProductGridProps {
   products: ProductList[];
@@ -30,37 +31,133 @@ export function PosProductGrid({
   categories,
   onAdd,
 }: PosProductGridProps) {
-  const [products, setProducts] = useState<ProductList[]>(initialProducts);
-  const [total, setTotal] = useState<number>(initialTotal);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [query, setQuery] = useState('');
   const [categoryQuery, setCategoryQuery] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<Set<number>>(new Set());
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
-  const [expandSearchCategory, setExpandSearchCategory] = useState(false);
-  const [focus, setFocus] = useState(false);
-  const [catForceCollapsed, setCatForceCollapsed] = useState(false);
-  const catInputRef = useRef<HTMLInputElement>(null);
-  const catExpanded = !catForceCollapsed && expandSearchCategory;
+  const [categorySearchOpen, setCategorySearchOpen] = useState(false);
+  const [categorySearchHovered, setCategorySearchHovered] = useState(false);
+  const categorySearchExpanded = categorySearchOpen || categorySearchHovered;
+  const categorySearchId = useId();
+  const categorySearchButton = useRef<HTMLButtonElement>(null);
+  const categorySearchInput = useRef<HTMLInputElement>(null);
   const items = useCartStore((s) => s.items);
 
-  useSSE<Product>({
-    events: ['product.create', 'product.update', 'product.delete'],
-    onEvent: ({ action, data }) => {
-      if (['create', 'update', 'delete'].includes(action))
-        setProducts((products) =>
-          products.map((product) => {
-            const currentProduct = _.find(data, { id: product.id });
-            if (currentProduct && product.id === currentProduct.id)
-              return { ...product, stock: currentProduct.stock };
+  const queryClient = useQueryClient();
+  const catalogVersion = useRef(0);
+  const {
+    data,
+    dataUpdatedAt,
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isFetchingNextPage,
+    isFetchNextPageError,
+  } = useInfiniteQuery({
+    queryKey: PRODUCT_QUERY_KEY,
+    queryFn: ({ pageParam }) =>
+      getAllProductsAction<ProductList>({
+        isActive: true,
+        page: pageParam,
+        limit: PAGE_SIZE,
+        orderBy: ['name:asc'],
+        with: [ProductRelation.CATEGORIES, ProductRelation.DISCOUNT_CYCLES],
+      }),
+    initialPageParam: 1,
+    initialData: {
+      pages: [
+        {
+          data: initialProducts,
+          page: 1,
+          limit: PAGE_SIZE,
+          total: initialTotal,
+          totalPages: Math.ceil(initialTotal / PAGE_SIZE),
+        },
+      ],
+      pageParams: [1],
+    },
+    getNextPageParam: (lastPage) =>
+      lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
+  });
 
-            return product;
-          }),
+  useSSE<Pick<Product, 'id'> & Partial<Pick<Product, 'isActive'>>>({
+    events: ['product.create', 'product.update', 'product.delete'],
+    onEvent: ({ action, data: changedProducts }) => {
+      catalogVersion.current += 1;
+      const unavailableIds = new Set(
+        changedProducts
+          .filter((product) => action === 'delete' || product.isActive === false)
+          .map((product) => product.id),
+      );
+      if (unavailableIds.size) {
+        syncCart([], unavailableIds);
+        queryClient.setQueryData<InfiniteData<PaginatedResponse<ProductList>>>(
+          PRODUCT_QUERY_KEY,
+          (catalog) =>
+            catalog && {
+              ...catalog,
+              pages: catalog.pages.map((page) => ({
+                ...page,
+                data: page.data.filter((product) => !unavailableIds.has(product.id)),
+              })),
+            },
         );
+      }
+
+      // Stream payloads omit catalog relationships such as eligible discounts.
+      void queryClient.invalidateQueries({ queryKey: PRODUCT_QUERY_KEY });
     },
   });
+
+  useEffect(() => {
+    const products = data.pages.flatMap((page) => page.data);
+    syncCart(products);
+
+    // Items added on earlier visits may be outside the loaded catalog pages.
+    const loadedIds = new Set(products.map((product) => product.id));
+    const missingIds = useCartStore
+      .getState()
+      .items.map((item) => item.productId)
+      .filter((id) => !loadedIds.has(id));
+    if (!missingIds.length) return;
+
+    const version = catalogVersion.current;
+    let cancelled = false;
+    async function refreshMissingItems() {
+      let offset = 0;
+      while (offset < missingIds.length) {
+        const result = await getCartProductsAction(missingIds.slice(offset));
+        const currentCatalog = queryClient.getQueryState<typeof data>(PRODUCT_QUERY_KEY);
+        if (
+          result.length === 0 ||
+          cancelled ||
+          version !== catalogVersion.current ||
+          currentCatalog?.dataUpdatedAt !== dataUpdatedAt ||
+          currentCatalog.data?.pages !== data.pages
+        )
+          return;
+
+        syncCart(
+          result.flatMap(({ product }) => (product ? [product] : [])),
+          new Set(result.filter(({ product }) => product === null).map(({ id }) => id)),
+        );
+        offset += result.length;
+      }
+    }
+    void refreshMissingItems().catch(() => {
+      // Keep cart state when a lookup could not be completed.
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [data.pages, dataUpdatedAt, queryClient]);
+
+  useEffect(() => {
+    if (categorySearchOpen) categorySearchInput.current?.focus();
+  }, [categorySearchOpen]);
 
   const filteredCategories = useMemo(() => {
     const q = categoryQuery.trim().toLowerCase();
@@ -69,13 +166,15 @@ export function PosProductGrid({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return products.filter((p) => {
-      const matchQuery = !q || p.name.toLowerCase().includes(q);
-      const matchCategory =
-        selectedCategories.size === 0 || p.categories?.some((c) => selectedCategories.has(c.id));
-      return matchQuery && matchCategory;
-    });
-  }, [products, query, selectedCategories]);
+    return data.pages
+      .flatMap((page) => page.data)
+      .filter((p) => {
+        const matchQuery = !q || p.name.toLowerCase().includes(q);
+        const matchCategory =
+          selectedCategories.size === 0 || p.categories?.some((c) => selectedCategories.has(c.id));
+        return matchQuery && matchCategory;
+      });
+  }, [data.pages, query, selectedCategories]);
 
   function toggleCategory(id: number) {
     setSelectedCategories((prev) => {
@@ -89,48 +188,34 @@ export function PosProductGrid({
   function handleAll() {
     setSelectedCategories(new Set());
     setCategoryQuery('');
-    setExpandSearchCategory(false);
+    setCategorySearchOpen(false);
+    setCategorySearchHovered(false);
   }
 
-  // ponytail: search kategori collapsible. Hover-expand + X-collapse.
-  function handleCatEnter() {
-    setExpandSearchCategory(true);
-    setCatForceCollapsed(false);
-  }
-  function handleCatLeave() {
-    if (categoryQuery === '' && !focus) setExpandSearchCategory(false);
-  }
-  function handleCatMinimize() {
-    setCatForceCollapsed(true);
-    setFocus(false);
-    catInputRef.current?.blur();
+  function closeCategorySearch() {
+    setCategorySearchOpen(false);
+    setCategorySearchHovered(false);
     setCategoryQuery('');
+    categorySearchButton.current?.focus();
   }
 
-  const hasMore = products.length < total;
+  const loadMore = useCallback(async () => {
+    if (isFetching || !hasNextPage) return;
 
-  const loadMore = useCallback(() => {
-    if (isLoadingMore || !hasMore) return;
+    try {
+      await fetchNextPage({ cancelRefetch: false, throwOnError: true });
+    } catch {
+      toast.error('Failed to load products.');
+    }
+  }, [fetchNextPage, hasNextPage, isFetching]);
 
-    setIsLoadingMore(true);
-    getAllProductsAction<ProductList>({
-      isActive: true,
-      page: Math.ceil(products.length / PAGE_SIZE) + 1,
-      limit: PAGE_SIZE,
-      orderBy: ['name:asc'],
-      with: [ProductRelation.CATEGORIES, ProductRelation.DISCOUNT_CYCLES],
-    })
-      .then(({ data: newProducts, total: newTotal }) => {
-        setProducts([...products, ...newProducts]);
-        setTotal(newTotal);
-      })
-      .catch((err) => {
-        toast.error(err instanceof Error ? err.message : 'Failed to load products.');
-      })
-      .finally(() => setIsLoadingMore(false));
-  }, [isLoadingMore, hasMore, products]);
-
-  useLoadingOnScroll(loadMore, isLoadingMore, hasMore, sentinelRef, scrollRef);
+  useLoadingOnScroll(
+    loadMore,
+    isFetching,
+    hasNextPage && !isFetchNextPageError,
+    sentinelRef,
+    scrollRef,
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -141,17 +226,18 @@ export function PosProductGrid({
             className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground not-focus-visible"
           />
           <Input
+            aria-label="Search products"
             placeholder="Search products..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="px-8"
+            className="h-11 pr-12 pl-8 lg:h-10 lg:pr-8"
             autoFocus
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-muted-foreground hover:text-foreground lg:w-8"
               aria-label="Clear search"
             >
               <XIcon className="size-4" />
@@ -161,40 +247,37 @@ export function PosProductGrid({
         <div className="flex items-center gap-2">
           <div
             className={cn(
-              'relative flex h-8 shrink-0 cursor-pointer items-center rounded-md transition-all duration-300',
-              catExpanded ? 'w-40' : 'w-8',
+              'relative flex h-10 shrink-0 cursor-pointer items-center rounded-md transition-all duration-300',
+              categorySearchExpanded ? 'w-40' : 'w-8',
             )}
-            onFocus={() => (setExpandSearchCategory(true), setFocus(true))}
-            onMouseEnter={handleCatEnter}
-            onMouseLeave={handleCatLeave}
+            onFocus={() => setCategorySearchOpen(true)}
+            onMouseEnter={() => setCategorySearchHovered(true)}
+            onMouseLeave={() => setCategorySearchHovered(false)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
-                // setFocus(false);
-                setExpandSearchCategory(false);
+                closeCategorySearch();
               }
             }}
-            role="button"
-            tabIndex={-1}
             aria-label="Find category"
           >
             <SearchIcon className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" />
             <Input
-              ref={catInputRef}
-              placeholder={expandSearchCategory ? 'Category...' : ''}
+              ref={categorySearchInput}
+              placeholder={categorySearchExpanded ? 'Category...' : ''}
               value={categoryQuery}
               onChange={(e) => setCategoryQuery(e.target.value)}
               onClick={(e) => e.stopPropagation()}
               className={cn(
                 'h-8 text-xs!',
-                catExpanded ? 'opacity-100 px-7' : 'pointer-events-none px-3',
+                categorySearchExpanded ? 'opacity-100 px-7' : 'pointer-events-none px-3',
               )}
             />
-            {expandSearchCategory && (
+            {categorySearchExpanded && (
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleCatMinimize();
+                  closeCategorySearch();
                 }}
                 onMouseDown={(e) => e.stopPropagation()}
                 className="absolute right-1 flex size-6 items-center justify-center text-muted-foreground transition hover:text-foreground h-full"
@@ -217,33 +300,44 @@ export function PosProductGrid({
                 {c.name}
               </CategoryPill>
             ))}
+            {categorySearchExpanded && filteredCategories.length === 0 && (
+              <p className="text-sm text-muted-foreground" role="status">
+                No matching categories.
+              </p>
+            )}
           </div>
         </div>
       </div>
 
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto scrollbar-thin">
-        {filtered.length === 0 && !isLoadingMore ? (
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto scrollbar-thin max-lg:pb-16">
+        {filtered.length === 0 && !hasNextPage && !isFetchingNextPage ? (
           <div className="py-10 text-center text-sm text-muted-foreground">No products.</div>
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-              {filtered.map((p) => (
-                <ProductCard key={p.id} product={p} items={items} onAdd={onAdd} />
+              {filtered.map((p, index) => (
+                <ProductCard
+                  key={p.id}
+                  product={p}
+                  items={items}
+                  onAdd={onAdd}
+                  eagerImage={index < 2}
+                />
               ))}
-              {isLoadingMore &&
+              {isFetchingNextPage &&
                 Array.from({ length: PAGE_SIZE }).map((_, i) => (
                   <SkeletonCard key={`skeleton-${i}`} />
                 ))}
             </div>
-            {hasMore && (
+            {hasNextPage && (
               <div ref={sentinelRef} className="flex justify-center pt-4">
                 <Button
                   variant="outline"
                   onClick={loadMore}
-                  className="bg-theme"
-                  disabled={isLoadingMore}
+                  className="min-h-11 lg:min-h-10"
+                  disabled={isFetching}
                 >
-                  {isLoadingMore ? 'Loading...' : 'Load more'}
+                  {isFetchingNextPage ? 'Loading...' : 'Load more'}
                 </Button>
               </div>
             )}
@@ -252,6 +346,18 @@ export function PosProductGrid({
       </div>
     </div>
   );
+}
+
+function syncCart(products: Product[], unavailableIds: ReadonlySet<number> = new Set()) {
+  const { items } = useCartStore.getState();
+  if (items.length === 0) return;
+
+  const result = reconcileCartItems(items, products, unavailableIds);
+  if (result.items === items) return;
+
+  useCartStore.setState({ items: result.items });
+  if (result.removed.length) toast.info(`Removed unavailable items: ${result.removed.join(', ')}`);
+  if (result.updated.length) toast.info(`Cart updated: ${result.updated.join(', ')}`);
 }
 
 function CategoryPill({
@@ -267,8 +373,9 @@ function CategoryPill({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
-        'shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition-colors',
+        'min-h-11 min-w-11 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-ring lg:min-h-7 lg:min-w-0',
         active
           ? 'bg-primary text-primary-foreground'
           : 'border dark:border-foreground/30 border-foreground/20 text-muted-foreground dark:text-gray-300 hover:bg-muted dark:hover:bg-muted hover:border-muted dark:hover:border-muted',
@@ -281,13 +388,13 @@ function CategoryPill({
 
 function useLoadingOnScroll(
   loadMore: () => void,
-  isLoadingMore: boolean,
+  isFetchingNextPage: boolean,
   hasMore: boolean,
   sentinelRef: RefObject<HTMLDivElement | null>,
   scrollRef: RefObject<HTMLDivElement | null>,
 ) {
   useEffect(() => {
-    if (isLoadingMore || !hasMore) return;
+    if (isFetchingNextPage || !hasMore) return;
 
     const sentinel = sentinelRef.current;
     const root = scrollRef.current;
@@ -309,5 +416,5 @@ function useLoadingOnScroll(
       clearTimeout(timeout);
       observer.disconnect();
     };
-  }, [loadMore, isLoadingMore, hasMore, sentinelRef, scrollRef]);
+  }, [loadMore, isFetchingNextPage, hasMore, sentinelRef, scrollRef]);
 }

@@ -54,13 +54,13 @@ export function PosCart({ onCheckoutSuccess }: PosCartProps) {
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-2 border-b border-border/60 px-4 py-3 lg:hidden"
+        className="flex min-h-11 w-full items-center gap-2 border-b border-border/60 px-4 py-3 lg:hidden"
         aria-expanded={open}
       >
         <ShoppingBagIcon className="size-4 text-muted-foreground" />
-        <h3 className="text-sm font-semibold tracking-tight">Cart</h3>
+        <span className="text-sm font-semibold tracking-tight">Cart</span>
         <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-          {count} item
+          {count} {count === 1 ? 'item' : 'items'}
         </span>
         <span className="ml-auto text-sm font-semibold text-muted-foreground tabular-nums">
           {formatCurrency(total)}
@@ -77,7 +77,7 @@ export function PosCart({ onCheckoutSuccess }: PosCartProps) {
         <h3 className="text-sm font-semibold tracking-tight">Cart</h3>
         {items.length > 0 && (
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-            {items.length} item
+            {count} {count === 1 ? 'item' : 'items'}
           </span>
         )}
       </div>
@@ -103,16 +103,16 @@ export function PosCart({ onCheckoutSuccess }: PosCartProps) {
                   key={item.productId}
                   className="flex gap-3 items-center rounded-lg border border-border/40 p-2.5 bg-muted-foreground/10 dark:bg-muted-foreground/10 hover:bg-muted-foreground/20 hover:dark:bg-muted-foreground/20 transition"
                 >
-                  <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-card">
+                  <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-card sm:size-16">
                     <CartItemImage item={item} />
                   </div>
-                  <div className="flex flex-1 flex-col gap-1">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex items-start justify-between gap-2">
                       <p className="line-clamp-1 text-sm font-medium">{item.name}</p>
                       <button
                         type="button"
                         onClick={() => remove(item.productId)}
-                        className="shrink-0 text-destructive/70 hover:text-destructive transition"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-md text-destructive/70 transition hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring lg:size-7"
                         aria-label={`Remove ${item.name}`}
                       >
                         <Trash2Icon className="size-4" />
@@ -139,12 +139,12 @@ export function PosCart({ onCheckoutSuccess }: PosCartProps) {
                       <p className="text-[10px] font-medium text-warning">Discount limit reached</p>
                     )}
 
-                    <div className="mt-auto flex items-center justify-between gap-2">
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => dec(item.productId)}
-                          className="flex size-6 items-center justify-center rounded-md border transition text-muted-foreground hover:bg-primary hover:text-white dark:hover:text-black disabled:opacity-50"
+                          className="flex size-11 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 lg:size-6"
                           aria-label={`Decrease ${item.name} quantity`}
                         >
                           <MinusIcon className="size-3.5" />
@@ -157,12 +157,12 @@ export function PosCart({ onCheckoutSuccess }: PosCartProps) {
                           onChange={(e) =>
                             setItem(item.productId, Number(e.target.value.replace(/\D/g, '')) || 0)
                           }
-                          className="h-6 w-8 rounded-sm bg-transparent text-center text-sm font-medium tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          className="h-11 w-8 rounded-sm bg-transparent text-center font-medium tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-6 lg:text-sm"
                         />
                         <button
                           type="button"
                           onClick={() => inc(item.productId)}
-                          className="flex size-6 items-center justify-center rounded-md border text-gray-500 transition hover:bg-primary hover:text-white dark:hover:text-black disabled:opacity-50"
+                          className="flex size-11 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 lg:size-6"
                           aria-label={`Increase ${item.name} quantity`}
                         >
                           <PlusIcon className="size-3.5" />
@@ -202,7 +202,7 @@ export function PosCart({ onCheckoutSuccess }: PosCartProps) {
           </div>
         </dl>
         <Button
-          className="mt-3 w-full"
+          className="mt-3 min-h-11 w-full lg:min-h-9"
           size="lg"
           disabled={items.length === 0}
           onClick={() => setCheckoutOpen(true)}
@@ -211,7 +211,7 @@ export function PosCart({ onCheckoutSuccess }: PosCartProps) {
         </Button>
         <Button
           variant="outline"
-          className="mt-2 w-full"
+          className="mt-2 min-h-11 w-full lg:min-h-10"
           onClick={() => setHistoryOpen(true)}
           aria-label="Open order history"
         >

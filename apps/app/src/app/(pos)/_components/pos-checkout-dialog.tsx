@@ -110,6 +110,7 @@ export function PosCheckoutDialog({
     PaymentMidtrans & { snapshot: CartItem[] }
   >();
   const [createdOrder, setCreatedOrder] = useState<OrderApiResponse['order']>();
+  const [submittedItems, setSubmittedItems] = useState<CartItem[] | null>(null);
   const [attempt, setAttempt] = useState<CheckoutAttempt | null>(null);
   const [unknownResult, setUnknownResult] = useState<UnknownOrderResult | null>(null);
   const requestInFlight = useRef(false);
@@ -122,7 +123,7 @@ export function PosCheckoutDialog({
   }
 
   const cartItems = useCartStore((state) => state.items);
-  const checkoutItems = unknownResult && attempt ? attempt.snapshot : cartItems;
+  const checkoutItems = submittedItems ?? (unknownResult && attempt ? attempt.snapshot : cartItems);
   const subtotal = cartSubtotal(checkoutItems);
   const discount = cartDiscount(checkoutItems);
   const net = cartTotal(checkoutItems);
@@ -144,9 +145,10 @@ export function PosCheckoutDialog({
     if (requestInFlight.current || unknownResult) return;
     requestInFlight.current = true;
 
+    const snapshot = useCartStore.getState().items.map((item) => ({ ...item }));
+    setSubmittedItems(snapshot);
     startTransition(async () => {
       try {
-        const snapshot = useCartStore.getState().items.map((item) => ({ ...item }));
         if (snapshot.length === 0) {
           toast.error('Cart is empty.');
           setCheckoutOpen(false);
@@ -156,7 +158,7 @@ export function PosCheckoutDialog({
         const isCash = data.paymentMethod === PaymentMethod.CASH;
         const amountTendered = data.amountTendered ?? 0;
 
-        if (isCash && amountTendered < total) {
+        if (isCash && amountTendered < calculateRounding(cartTotal(snapshot)).total) {
           form.setError('amountTendered', {
             message: 'Amount tendered cannot be less than the total.',
           });
@@ -243,6 +245,7 @@ export function PosCheckoutDialog({
         }
       } finally {
         requestInFlight.current = false;
+        setSubmittedItems(null);
       }
     });
   }

@@ -8,12 +8,16 @@ export const calculateAge = (dateOfBirth: Date) => moment().diff(moment(dateOfBi
 export const formatDate = (date: Date | string) => moment(date).format('MMM D, YYYY');
 export const formatDateTime = (date: Date | string) => moment(date).format('MMM D, YYYY HH:mm');
 export const formatDateISO = (date: Date | string) => moment(date).format('YYYY-MM-DD');
-export const formatCurrency = (n: number, decimalDigits = 2) =>
-  new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
+export const formatCurrency = (n: number, decimalDigits = 2) => {
+  const amount = new Intl.NumberFormat('id-ID', {
+    minimumFractionDigits: Math.min(2, decimalDigits),
     maximumFractionDigits: decimalDigits,
-  }).format(n);
+  }).format(Math.abs(n));
+
+  // Currency defaults and symbol spacing vary across the server and browser ICU builds.
+  const sign = n < 0 || Object.is(n, -0) ? '-' : '';
+  return `${sign}Rp\u00a0${amount}`;
+};
 export const formatCompactCurrency = (n: number) =>
   new Intl.NumberFormat('id-ID', {
     style: 'currency',

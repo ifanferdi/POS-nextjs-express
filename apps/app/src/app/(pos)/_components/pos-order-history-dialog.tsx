@@ -244,7 +244,7 @@ export function PosOrderHistoryDialog({ open, setOpen }: PosOrderHistoryDialogPr
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex h-auto max-h-[90%] flex-col overflow-hidden sm:max-w-[90%]">
+      <DialogContent className="flex h-auto h-[90%] flex-col overflow-hidden sm:max-w-[90%]">
         {payOrder && payment && (
           <PaymentDialog
             open={payOpen}
@@ -342,7 +342,7 @@ export function PosOrderHistoryDialog({ open, setOpen }: PosOrderHistoryDialogPr
             {isDetailLoading ? (
               <PosOrderDetailSkeleton />
             ) : (
-              detail && <OrderDetailCard order={detail} headerActions={null} />
+              detail && <OrderDetailCard order={detail} />
             )}
           </div>
         )}
