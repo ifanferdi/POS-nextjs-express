@@ -91,13 +91,13 @@ export function DashboardSummaryCards({ range, initialData, isKasir }: Dashboard
               <metric.icon className="size-4 text-muted-foreground" />
             </div>
             {isPending || !data ? (
-              <Skeleton className="mt-1 h-8 w-28" />
+              <Skeleton className="mt-1 h-10 w-28" />
             ) : (
               <>
                 <div className="text-xl font-bold tabular-nums tracking-tight wrap-break-word xl:text-2xl">
-                  {metric.format(data[metric.key])}
+                  {Number.isFinite(data[metric.key]) ? metric.format(data[metric.key]) : '—'}
                 </div>
-                <DeltaChip value={data.delta[metric.key]} />
+                <DeltaChip value={data.delta?.[metric.key]} />
               </>
             )}
           </CardContent>

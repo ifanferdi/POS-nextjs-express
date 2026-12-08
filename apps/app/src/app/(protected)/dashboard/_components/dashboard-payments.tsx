@@ -124,7 +124,7 @@ export function DashboardPayments({ range }: DashboardPaymentsProps) {
                     {formatCurrency(activeRow.amount, 0)}
                   </span>
                   {' · '}
-                  {totalCount} order{totalCount === 1 ? '' : 's'} · {activePercent}%
+                  {activeRow.count} order{activeRow.count === 1 ? '' : 's'} · {activePercent}%
                 </>
               ) : (
                 <>

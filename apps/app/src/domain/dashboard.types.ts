@@ -9,9 +9,9 @@ export interface DashboardSummary {
   avgOrderValue: number;
   totalProducts: number;
   /** Persen vs periode sebelumnya (panjang sama); null kalau periode sebelumnya 0. */
-  delta: Partial<
+  delta?: Partial<
     Record<'totalOrders' | 'totalRevenue' | 'avgOrderValue' | 'totalProducts', number | null>
-  >;
+  > | null;
 }
 
 export interface DashboardTrendPoint {

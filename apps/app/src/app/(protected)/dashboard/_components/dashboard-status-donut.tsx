@@ -15,7 +15,6 @@ const TZ = dashboardConfig.timezone;
 
 const STATUS_COLORS: Record<OrderStatus, string> = {
   [OrderStatus.COMPLETED]: 'var(--chart-1)',
-  [OrderStatus.PAID]: 'var(--chart-2)',
   [OrderStatus.PENDING]: 'var(--chart-3)',
   [OrderStatus.CANCELLED]: 'var(--chart-4)',
   [OrderStatus.EXPIRED]: 'var(--chart-5)',
@@ -23,7 +22,6 @@ const STATUS_COLORS: Record<OrderStatus, string> = {
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
   [OrderStatus.COMPLETED]: 'Completed',
-  [OrderStatus.PAID]: 'Paid',
   [OrderStatus.PENDING]: 'Pending',
   [OrderStatus.CANCELLED]: 'Cancelled',
   [OrderStatus.EXPIRED]: 'Expired',
