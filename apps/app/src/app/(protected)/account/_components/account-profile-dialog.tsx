@@ -6,6 +6,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -28,7 +29,7 @@ import { formatDateISO } from '@/lib/helper';
 import { uploadImageToS3 } from '@/lib/upload';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
-import { ChangeEvent, useState, useTransition } from 'react';
+import { ChangeEvent, useEffect, useState, useTransition } from 'react';
 import { Controller, DefaultValues, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -57,6 +58,12 @@ export function AccountProfileDialog({ me }: { me: MeResponseDto }) {
     defaultValues,
   });
 
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -77,7 +84,7 @@ export function AccountProfileDialog({ me }: { me: MeResponseDto }) {
         });
 
         if (!result.success) {
-          toast.error(result.error ?? 'Failed to update account.');
+          form.setError('root', { message: result.error ?? 'Failed to update account.' });
           return;
         }
 
@@ -87,13 +94,11 @@ export function AccountProfileDialog({ me }: { me: MeResponseDto }) {
         setPreview(null);
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Failed to upload image.');
+        form.setError('root', {
+          message: error instanceof Error ? error.message : 'Failed to update account.',
+        });
       }
     });
-  }
-
-  function onInvalid() {
-    toast.error('Please check the form fields for errors.');
   }
 
   const avatarSrc = preview ?? me.profile?.imageUrl ?? undefined;
@@ -112,15 +117,17 @@ export function AccountProfileDialog({ me }: { me: MeResponseDto }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline">Edit Profile</Button>
+        <Button variant="outline" className="border-input">
+          Edit Profile
+        </Button>
       </DialogTrigger>
       <DialogContent className="lg:max-w-xl max-h-[calc(100vh-4rem)] flex flex-col p-0 gap-0">
-        <form
-          onSubmit={form.handleSubmit(onSubmit, onInvalid)}
-          className="flex flex-col flex-1 min-h-0"
-        >
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col flex-1 min-h-0">
           <DialogHeader className="px-6 py-4 border-b shrink-0">
             <DialogTitle>Edit Profile</DialogTitle>
+            <DialogDescription className="sr-only">
+              Update your profile photo and personal information.
+            </DialogDescription>
           </DialogHeader>
           <div className="overflow-y-auto flex-1 px-6 py-4">
             <FieldGroup>
@@ -152,8 +159,17 @@ export function AccountProfileDialog({ me }: { me: MeResponseDto }) {
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel htmlFor="username">Username</FieldLabel>
-                    <Input {...field} id="username" disabled={isPending} />
-                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    <Input
+                      {...field}
+                      id="username"
+                      autoComplete="username"
+                      aria-invalid={fieldState.invalid}
+                      aria-describedby={fieldState.invalid ? 'profile-username-error' : undefined}
+                      disabled={isPending}
+                    />
+                    {fieldState.invalid && (
+                      <FieldError id="profile-username-error" errors={[fieldState.error]} />
+                    )}
                   </Field>
                 )}
               />
@@ -164,8 +180,18 @@ export function AccountProfileDialog({ me }: { me: MeResponseDto }) {
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel htmlFor="fullName">Full Name</FieldLabel>
-                    <Input {...field} id="fullName" placeholder="Full Name" disabled={isPending} />
-                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    <Input
+                      {...field}
+                      id="fullName"
+                      autoComplete="name"
+                      aria-invalid={fieldState.invalid}
+                      aria-describedby={fieldState.invalid ? 'profile-full-name-error' : undefined}
+                      placeholder="Full Name"
+                      disabled={isPending}
+                    />
+                    {fieldState.invalid && (
+                      <FieldError id="profile-full-name-error" errors={[fieldState.error]} />
+                    )}
                   </Field>
                 )}
               />
@@ -180,10 +206,16 @@ export function AccountProfileDialog({ me }: { me: MeResponseDto }) {
                       <Input
                         {...field}
                         id="placeOfBirth"
+                        aria-invalid={fieldState.invalid}
+                        aria-describedby={
+                          fieldState.invalid ? 'profile-place-of-birth-error' : undefined
+                        }
                         placeholder="Place of birth"
                         disabled={isPending}
                       />
-                      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                      {fieldState.invalid && (
+                        <FieldError id="profile-place-of-birth-error" errors={[fieldState.error]} />
+                      )}
                     </Field>
                   )}
                 />
@@ -198,9 +230,16 @@ export function AccountProfileDialog({ me }: { me: MeResponseDto }) {
                         value={field.value ?? ''}
                         id="dateOfBirth"
                         type="date"
+                        autoComplete="bday"
+                        aria-invalid={fieldState.invalid}
+                        aria-describedby={
+                          fieldState.invalid ? 'profile-date-of-birth-error' : undefined
+                        }
                         disabled={isPending}
                       />
-                      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                      {fieldState.invalid && (
+                        <FieldError id="profile-date-of-birth-error" errors={[fieldState.error]} />
+                      )}
                     </Field>
                   )}
                 />
@@ -213,7 +252,13 @@ export function AccountProfileDialog({ me }: { me: MeResponseDto }) {
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel htmlFor="gender">Gender</FieldLabel>
                     <Select value={field.value} onValueChange={field.onChange} disabled={isPending}>
-                      <SelectTrigger id="gender" className="w-full">
+                      <SelectTrigger
+                        ref={field.ref}
+                        id="gender"
+                        className="w-full"
+                        aria-invalid={fieldState.invalid}
+                        aria-describedby={fieldState.invalid ? 'profile-gender-error' : undefined}
+                      >
                         <SelectValue placeholder="Select Gender" />
                       </SelectTrigger>
                       <SelectContent position="item-aligned">
@@ -224,10 +269,13 @@ export function AccountProfileDialog({ me }: { me: MeResponseDto }) {
                         ))}
                       </SelectContent>
                     </Select>
-                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    {fieldState.invalid && (
+                      <FieldError id="profile-gender-error" errors={[fieldState.error]} />
+                    )}
                   </Field>
                 )}
               />
+              <FieldError>{form.formState.errors.root?.message}</FieldError>
             </FieldGroup>
           </div>
           <DialogFooter className="mx-0 mb-0 px-6 py-4 border-t shrink-0">

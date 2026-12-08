@@ -82,7 +82,7 @@
   --destructive-foreground: #fff9ef;
   --border: #c8d3c9;
   --input: #849087;
-  --ring: #00aa5b;
+  --ring: var(--primary);
   --chart-1: #00aa5b;
   --chart-2: #2f7964;
   --chart-3: #406d9a;
@@ -92,17 +92,17 @@
   --radius: 0.75rem;
   --sidebar: #edf2ed;
   --sidebar-foreground: #202820;
-  --sidebar-primary: #00aa5b;
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: #d3dbd4;
   --sidebar-accent-foreground: #273129;
   --sidebar-border: #c8d3c9;
-  --sidebar-ring: #00aa5b;
-  --success: #2f7964;
+  --sidebar-ring: var(--ring);
+  --success: #07571f;
   --success-foreground: #fff9ef;
-  --warning: #8a5a1e;
+  --warning: #804900;
   --warning-foreground: #fff8ea;
-  --info: #406d9a;
+  --info: #1754a0;
   --info-foreground: #fff9ef;
 }
 
@@ -113,8 +113,8 @@
   --card-foreground: #f1efe8;
   --popover: #252f3d;
   --popover-foreground: #f1efe8;
-  --primary: #00aa5b;
-  --primary-foreground: #ffffff;
+  --primary: #47cb84;
+  --primary-foreground: #102419;
   --secondary: #2c3643;
   --secondary-foreground: #e8e9e8;
   --muted: #2a3441;
@@ -125,7 +125,7 @@
   --destructive-foreground: #2d1613;
   --border: #394552;
   --input: #748190;
-  --ring: #00aa5b;
+  --ring: var(--primary);
   --chart-1: #00aa5b;
   --chart-2: #70c5a0;
   --chart-3: #83a9d4;
@@ -135,17 +135,17 @@
   --radius: 0.75rem;
   --sidebar: #111923;
   --sidebar-foreground: #eceae3;
-  --sidebar-primary: #00aa5b;
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: #283341;
   --sidebar-accent-foreground: #f1efe8;
   --sidebar-border: #303c49;
-  --sidebar-ring: #00aa5b;
-  --success: #70c5a0;
+  --sidebar-ring: var(--ring);
+  --success: #83f4b8;
   --success-foreground: #17221c;
-  --warning: #e3ae52;
+  --warning: #ffc76b;
   --warning-foreground: #281f14;
-  --info: #83a9d4;
+  --info: #91c3ff;
   --info-foreground: #18212d;
 }
 

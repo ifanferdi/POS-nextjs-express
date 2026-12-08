@@ -7,11 +7,10 @@ import _ from 'lodash';
 import { KeyRoundIcon, ShieldCheckIcon } from 'lucide-react';
 import { redirect } from 'next/navigation';
 
-const glass =
-  'rounded-3xl border border-white/50 bg-white/60 shadow-xl shadow-primary/5 backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.04] dark:shadow-black/20';
+const panelClass = 'rounded-3xl border border-border bg-card text-card-foreground';
 
-const glassChip =
-  'inline-flex items-center gap-1.5 rounded-full border border-white/50 bg-white/50 px-2.5 py-1 text-xs font-medium backdrop-blur-md dark:border-white/10 dark:bg-white/[0.06]';
+const chipClass =
+  'inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium';
 
 export default async function AccountPage() {
   const session = await auth();
@@ -41,7 +40,7 @@ export default async function AccountPage() {
         </p>
       </div>
 
-      <section className={glass}>
+      <section className={panelClass}>
         <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-5">
             <div className="shrink-0 rounded-full bg-linear-to-br from-primary via-info to-primary p-0.75 shadow-lg shadow-primary/20">
@@ -60,17 +59,17 @@ export default async function AccountPage() {
               </h2>
               <p className="text-sm text-muted-foreground">@{me.username}</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span className={`${glassChip} text-primary`}>
+                <span className={`${chipClass} text-primary`}>
                   <ShieldCheckIcon className="size-3.5" />
                   {me.role.name}
                 </span>
                 {me.isActive ? (
-                  <span className={`${glassChip} text-success`}>
+                  <span className={`${chipClass} border-success/30 bg-success/10 text-success`}>
                     <span className="size-1.5 rounded-full bg-success" />
                     Active
                   </span>
                 ) : (
-                  <span className={`${glassChip} text-destructive`}>
+                  <span className={`${chipClass} text-destructive`}>
                     <span className="size-1.5 rounded-full bg-destructive" />
                     Inactive
                   </span>
@@ -81,13 +80,13 @@ export default async function AccountPage() {
           <AccountProfileDialog me={me} />
         </div>
 
-        <div className="border-t border-white/40 dark:border-white/10" />
+        <div className="border-t border-border" />
 
         <dl className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3">
           {infoItems.map((item) => (
             <div
               key={item.label}
-              className="rounded-2xl border border-white/40 bg-white/40 px-4 py-3 backdrop-blur-md dark:border-white/10 dark:bg-white/3"
+              className="rounded-2xl border border-border bg-background px-4 py-3"
             >
               <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {item.label}
@@ -99,14 +98,14 @@ export default async function AccountPage() {
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className={`${glass} p-6`}>
+        <section className={`${panelClass} p-6`}>
           <div className="flex items-center gap-2">
             <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary backdrop-blur">
               <KeyRoundIcon className="size-4" />
             </span>
             <h3 className="text-base font-semibold">Security</h3>
           </div>
-          <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-white/40 bg-white/40 px-4 py-3 backdrop-blur-md dark:border-white/10 dark:bg-white/3">
+          <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-border bg-background px-4 py-3">
             <div>
               <p className="text-sm font-medium">Password</p>
               <p className="text-xs text-muted-foreground">
@@ -117,7 +116,7 @@ export default async function AccountPage() {
           </div>
         </section>
 
-        <section className={`${glass} p-6`} hidden>
+        <section className={`${panelClass} p-6`} hidden>
           <div className="flex items-center gap-2">
             <span className="flex size-9 items-center justify-center rounded-xl bg-info/10 text-info backdrop-blur">
               <ShieldCheckIcon className="size-4" />
@@ -128,7 +127,7 @@ export default async function AccountPage() {
             {me.permissions.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {me.permissions.map((permission) => (
-                  <span key={permission.id} className={`${glassChip} text-muted-foreground`}>
+                  <span key={permission.id} className={`${chipClass} text-muted-foreground`}>
                     {permission.name}
                   </span>
                 ))}

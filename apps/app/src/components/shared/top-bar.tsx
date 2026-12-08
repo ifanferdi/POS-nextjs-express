@@ -26,8 +26,13 @@ export function TopBar({ isPosPage, username }: { isPosPage: boolean; username?:
   return (
     <div className="ml-auto flex items-center h-12 py-1">
       {!isPosPage && (
-        <Button asChild variant="default" size="sm" className="gap-2 mr-3 h-10">
-          <Link href="/pos">
+        <Button
+          asChild
+          variant="default"
+          size="sm"
+          className="mr-3 h-10 gap-2 max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        >
+          <Link href="/pos" aria-label="POS">
             <ShoppingCart className="size-4" />
             <span className="hidden sm:inline">POS</span>
           </Link>
@@ -36,7 +41,12 @@ export function TopBar({ isPosPage, username }: { isPosPage: boolean; username?:
       <ThemeToggle />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className="gap-2 h-full">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Account menu for ${username}`}
+            className="h-full gap-2 max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+          >
             <Avatar size="sm">
               <AvatarFallback className="bg-primary/10 text-primary">{initials}</AvatarFallback>
             </Avatar>

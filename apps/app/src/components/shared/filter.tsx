@@ -149,7 +149,7 @@ export function MultiSelectSearchFilter({
               value={query}
               onChange={onChangeFunction}
               onKeyDown={(e) => e.stopPropagation()}
-              className="h-8 pr-7"
+              className="h-10 pr-7"
             />
             {query !== '' && (
               <XIcon

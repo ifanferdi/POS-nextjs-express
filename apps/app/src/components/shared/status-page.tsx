@@ -12,7 +12,6 @@ interface StatusPageProps {
 /**
  * Full-page status surface for error / not-found states.
  * `role="alert"` so screen readers announce it on navigation.
- * Dark hero so the oversized white code stays legible in both themes.
  */
 export function StatusPage({ code, title, description, action, className }: StatusPageProps) {
   return (
@@ -29,13 +28,13 @@ export function StatusPage({ code, title, description, action, className }: Stat
       />
 
       <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-300">
-        <p className="text-7xl font-bold tabular-nums tracking-tight text-theme sm:text-8xl">
+        <p className="text-7xl font-bold tabular-nums tracking-tight text-foreground sm:text-8xl">
           {code}
         </p>
 
         <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight text-theme sm:text-3xl">{title}</h1>
-          <p className="text-pretty text-sm leading-relaxed text-theme/70">{description}</p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{title}</h1>
+          <p className="text-pretty text-sm leading-relaxed text-muted-foreground">{description}</p>
         </div>
 
         {action && (

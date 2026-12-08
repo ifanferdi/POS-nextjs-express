@@ -53,7 +53,9 @@ export function AccountPasswordDialog() {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline">Change Password</Button>
+        <Button variant="outline" className="border-input">
+          Change Password
+        </Button>
       </DialogTrigger>
       <DialogContent className="lg:max-w-md">
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -71,10 +73,13 @@ export function AccountPasswordDialog() {
                     {...field}
                     id="oldPassword"
                     aria-invalid={fieldState.invalid}
+                    aria-describedby={fieldState.invalid ? 'oldPassword-error' : undefined}
                     autoComplete="current-password"
                     disabled={isPending}
                   />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  {fieldState.invalid && (
+                    <FieldError id="oldPassword-error" errors={[fieldState.error]} />
+                  )}
                 </Field>
               )}
             />
@@ -88,10 +93,13 @@ export function AccountPasswordDialog() {
                     {...field}
                     id="password"
                     aria-invalid={fieldState.invalid}
+                    aria-describedby={fieldState.invalid ? 'password-error' : undefined}
                     autoComplete="new-password"
                     disabled={isPending}
                   />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  {fieldState.invalid && (
+                    <FieldError id="password-error" errors={[fieldState.error]} />
+                  )}
                 </Field>
               )}
             />
@@ -105,10 +113,13 @@ export function AccountPasswordDialog() {
                     {...field}
                     id="confirmPassword"
                     aria-invalid={fieldState.invalid}
+                    aria-describedby={fieldState.invalid ? 'confirmPassword-error' : undefined}
                     autoComplete="new-password"
                     disabled={isPending}
                   />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  {fieldState.invalid && (
+                    <FieldError id="confirmPassword-error" errors={[fieldState.error]} />
+                  )}
                 </Field>
               )}
             />

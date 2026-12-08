@@ -30,9 +30,9 @@ export function LoginForm({ sessionExpired }: { sessionExpired?: boolean }) {
 
   function onSubmit(input: LoginInput) {
     startTransition(async function () {
-      const result = await loginAction(input);
-      if (!result.success) {
-        toast.error('Login failed', { description: result.error });
+      const result = await loginAction(input).catch(() => null);
+      if (!result?.success) {
+        form.setError('root', { message: result?.error ?? 'Unable to sign in. Try again.' });
         return;
       }
 
@@ -62,7 +62,7 @@ export function LoginForm({ sessionExpired }: { sessionExpired?: boolean }) {
         </div>
       )}
 
-      <form id="form-login" onSubmit={form.handleSubmit(onSubmit)}>
+      <form id="form-login" method="post" onSubmit={form.handleSubmit(onSubmit)}>
         <FieldGroup>
           <Controller
             name="username"
@@ -76,13 +76,16 @@ export function LoginForm({ sessionExpired }: { sessionExpired?: boolean }) {
                     {...field}
                     id="username"
                     aria-invalid={fieldState.invalid}
+                    aria-describedby={fieldState.invalid ? 'username-error' : undefined}
                     placeholder="Enter your username"
-                    autoComplete="off"
+                    autoComplete="username"
                     className="h-11 pl-9"
                     disabled={isPending}
                   />
                 </div>
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                {fieldState.invalid && (
+                  <FieldError id="username-error" errors={[fieldState.error]} />
+                )}
               </Field>
             )}
           />
@@ -96,16 +99,20 @@ export function LoginForm({ sessionExpired }: { sessionExpired?: boolean }) {
                   {...field}
                   id="password"
                   aria-invalid={fieldState.invalid}
+                  aria-describedby={fieldState.invalid ? 'password-error' : undefined}
                   placeholder="Enter your password"
-                  autoComplete="off"
+                  autoComplete="current-password"
                   className="h-11"
                   disabled={isPending}
                 />
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                {fieldState.invalid && (
+                  <FieldError id="password-error" errors={[fieldState.error]} />
+                )}
               </Field>
             )}
           />
 
+          <FieldError>{form.formState.errors.root?.message}</FieldError>
           <Button type="submit" size="lg" className="w-full" disabled={isPending}>
             {isPending ? (
               <>

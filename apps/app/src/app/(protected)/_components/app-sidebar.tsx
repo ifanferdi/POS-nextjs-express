@@ -14,6 +14,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
   SidebarSeparator,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { app, icons } from '@/config/config';
 import { Permission } from '@/domain';
@@ -63,13 +64,16 @@ const navItems = [
 
 interface AppSidebarProps {
   username?: string;
+  roleName?: string;
   permissions?: Permission[];
 }
 
-export function AppSidebar({ username, permissions }: AppSidebarProps) {
+export function AppSidebar({ username, roleName, permissions }: AppSidebarProps) {
   const pathname = usePathname();
+  const { setOpenMobile } = useSidebar();
   const initials = username ? getInitials(username) : '';
-  const displayName = username ?? 'Admin';
+  const displayName = username ?? 'My Account';
+  const closeMobileSidebar = () => setOpenMobile(false);
 
   const visibleItems = navItems.filter(
     (item) => !item.permission || hasPermission(permissions, item.permission),
@@ -81,7 +85,7 @@ export function AppSidebar({ username, permissions }: AppSidebarProps) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link href="/dashboard">
+              <Link href="/dashboard" onNavigate={closeMobileSidebar}>
                 <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <Store className="size-4" />
                 </div>
@@ -114,9 +118,13 @@ export function AppSidebar({ username, permissions }: AppSidebarProps) {
                       tooltip={item.title}
                       className="h-11 px-4"
                     >
-                      <Link href={item.href} aria-current={isActive ? 'page' : undefined}>
+                      <Link
+                        href={item.href}
+                        aria-current={isActive ? 'page' : undefined}
+                        onNavigate={closeMobileSidebar}
+                      >
                         <item.icon className={isActive ? 'text-primary' : ''} />
-                        <span>{item.title}</span>
+                        <span className={isActive ? 'font-bold' : ''} >{item.title}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -131,19 +139,24 @@ export function AppSidebar({ username, permissions }: AppSidebarProps) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
+              asChild
               size="lg"
               tooltip={displayName}
               className="data-[state=collapsed]:justify-center"
             >
-              <Avatar size="sm">
-                <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex flex-1 flex-col gap-0.5 leading-none group-data-[collapsible=icon]:hidden">
-                <span className="text-sm font-medium">{displayName}</span>
-                <span className="text-[13px] text-muted-foreground">Administrator</span>
-              </div>
+              <Link href="/account" aria-label="My Account" onNavigate={closeMobileSidebar}>
+                <Avatar size="sm">
+                  <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex flex-1 flex-col gap-0.5 leading-none group-data-[collapsible=icon]:hidden">
+                  <span className="text-sm font-medium">{displayName}</span>
+                  {roleName && (
+                    <span className="text-[13px] text-muted-foreground">{roleName}</span>
+                  )}
+                </div>
+              </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
